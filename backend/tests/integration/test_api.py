@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from app.main import app
 from app.db.session import get_db
@@ -57,20 +57,37 @@ def test_read_transactions(test_client, db_session):
     """
     Integration test for the read_transactions API endpoint.
     """
-    category = Category(name="Test Category")
-    db_session.add(category)
+    category1 = Category(name="Test Category 1")
+    category2 = Category(name="Test Category 2")
+    db_session.add_all([category1, category2])
     db_session.commit()
-    db_session.refresh(category)
+    db_session.refresh(category1)
+    db_session.refresh(category2)
 
-    transaction1 = Transaction(description="Test 1", amount=100, type="debit", category_id=category.id, user_id=1)
-    transaction2 = Transaction(description="Test 2", amount=200, type="credit", category_id=category.id, user_id=1)
-    db_session.add(transaction1)
-    db_session.add(transaction2)
+    transaction1 = Transaction(
+        description="Test 1", amount=100, type="debit", category_id=category1.id, user_id=1
+    )
+    transaction2 = Transaction(
+        description="Test 2", amount=200, type="credit", category_id=category2.id, user_id=1
+    )
+    db_session.add_all([transaction1, transaction2])
     db_session.commit()
-    db_session.refresh(transaction1)
-    db_session.refresh(transaction2)
+    db_session.expunge_all()
 
-    response = test_client.get("/api/v1/transactions/")
+    select_statements = []
+
+    def count_select_statements(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            select_statements.append(statement)
+
+    connection = db_session.get_bind()
+    event.listen(connection, "before_cursor_execute", count_select_statements)
+    try:
+        response = test_client.get("/api/v1/transactions/")
+    finally:
+        event.remove(connection, "before_cursor_execute", count_select_statements)
+
+    assert len(select_statements) == 1
 
     assert response.status_code == 200
     data = response.json()
@@ -78,7 +95,8 @@ def test_read_transactions(test_client, db_session):
     assert data[0]["description"] == "Test 1"
     assert data[1]["description"] == "Test 2"
     assert "category_rel" in data[0]
-    assert data[0]["category_rel"]["name"] == "Test Category"
+    assert data[0]["category_rel"]["name"] == "Test Category 1"
+    assert data[1]["category_rel"]["name"] == "Test Category 2"
 
 def test_read_transactions_without_trailing_slash(test_client, db_session):
     """
