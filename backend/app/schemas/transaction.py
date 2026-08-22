@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import List
 
 from pydantic import BaseModel, ConfigDict, field_serializer
 
@@ -40,3 +41,21 @@ class TransactionInDBBase(BaseModel):
 
 class TransactionInDB(TransactionInDBBase):
     category_rel: Category
+
+
+class TransactionGridItem(BaseModel):
+    id: int
+    date: datetime
+    description: str
+    amount: Decimal
+    category: str
+    tags: List[str]
+
+    @field_serializer("amount")
+    def serialize_amount(self, amount: Decimal, _info):
+        return float(amount)
+
+
+class TransactionGridResponse(BaseModel):
+    items: List[TransactionGridItem]
+    total: int
