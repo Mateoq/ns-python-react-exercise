@@ -4,6 +4,7 @@
     "amount": 50.25,
     "type": "debit",
     "category": "Food",
+    "tags": ["personal", "essential"],
     "user_id": 1,
     "date": "2025-10-26T10:00:00"
   },
@@ -36,6 +37,7 @@
     "amount": 750.00,
     "type": "credit",
     "category": "Income",
+    "tags": ["work", "income"],
     "user_id": 1,
     "date": "2025-10-22T16:45:00"
   },
@@ -188,6 +190,7 @@
     "amount": 120.00,
     "type": "debit",
     "category": "Travel",
+    "tags": ["work", "travel", "reimbursable"],
     "user_id": 1,
     "date": "2025-10-03T09:00:00"
   },

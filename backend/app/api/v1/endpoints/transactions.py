@@ -1,11 +1,16 @@
-from typing import List
+from typing import List, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.crud import crud_transaction
 from app.db.session import get_db
-from app.schemas.transaction import TransactionCreate, TransactionInDB, TransactionUpdate
+from app.schemas.transaction import (
+    TransactionCreate,
+    TransactionGridResponse,
+    TransactionInDB,
+    TransactionUpdate,
+)
 
 router = APIRouter()
 
@@ -19,6 +24,23 @@ def create_new_transaction(transaction: TransactionCreate, db: Session = Depends
 def read_transactions(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     transactions = crud_transaction.get_transactions(db, skip=skip, limit=limit)
     return transactions
+
+
+@router.get("/transactions/grid", response_model=TransactionGridResponse)
+def read_transaction_grid(
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=10, ge=1, le=100),
+    sort_by: Literal["date", "description", "amount", "category"] = "date",
+    sort_order: Literal["asc", "desc"] = "desc",
+    db: Session = Depends(get_db),
+):
+    return crud_transaction.get_transaction_grid(
+        db=db,
+        page=page,
+        size=size,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
 
 
 @router.get("/transactions/{transaction_id}", response_model=TransactionInDB)

@@ -11,6 +11,7 @@ from app.db.base import Base
 from app.db.session import engine
 from app.models.transaction import Transaction
 from app.models.category import Category
+from app.models.tag import Tag
 
 from app.core.config import settings
 
@@ -30,8 +31,16 @@ def seed_db():
     db = SessionLocal()
 
     try:
+        print("Creating database tables...")
+        Base.metadata.create_all(bind=engine)
+
         print("Clearing existing data...")
-        db.execute(text("TRUNCATE TABLE transactions, categories RESTART IDENTITY CASCADE"))
+        db.execute(
+            text(
+                "TRUNCATE TABLE transaction_tags, tags, transactions, categories "
+                "RESTART IDENTITY CASCADE"
+            )
+        )
         db.commit()
 
         print("Loading seed data from centralized JSON files...")
@@ -51,6 +60,7 @@ def seed_db():
 
         category_name_to_id_map = {cat_name: category_obj.id for cat_name, category_obj in category_objects.items()}
 
+        tag_objects = {}
         for data in transactions_data:
             transaction_data = {
                 "description": data["description"],
@@ -61,6 +71,13 @@ def seed_db():
                 "date": datetime.fromisoformat(data["date"])
             }
             transaction = Transaction(**transaction_data)
+            for tag_name in data.get("tags", []):
+                tag = tag_objects.get(tag_name)
+                if tag is None:
+                    tag = Tag(name=tag_name)
+                    tag_objects[tag_name] = tag
+                    db.add(tag)
+                transaction.tags.append(tag)
             db.add(transaction)
         db.commit()
         print("Database seeded successfully.")
